@@ -10,23 +10,36 @@
 <div id="loading">正在加载游戏…</div>
 <script>
 (async function(){
+  function sleep(ms){return new Promise(function(s){setTimeout(s,ms);});}
+  async function getPart(i){
+    for(var k=0;k<6;k++){
+      try{
+        var r=await fetch('p'+i+'.b64?r='+k,{cache:'no-store'});
+        if(r.ok){
+          var t=await r.text();
+          if(t.length>3000 && /^[A-Za-z0-9+\/=\r\n]+$/.test(t.trim())) return t.trim();
+        }
+      }catch(e){}
+      await sleep(400*(k+1));
+    }
+    throw new Error('第 '+i+' 段数据加载失败');
+  }
   try{
-    var parts = await Promise.all([1,2,3,4,5,6,7,8,9,10,11,12].map(function(i){
-      return fetch('p'+i+'.b64').then(function(r){ if(!r.ok) throw new Error('HTTP '+r.status); return r.text(); });
-    }));
-    var b64 = parts.join('').replace(/\s+/g,'');
-    var bin = atob(b64), u8 = new Uint8Array(bin.length);
-    for (var i=0;i<bin.length;i++) u8[i] = bin.charCodeAt(i);
-    var text = await new Response(new Blob([u8]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
-    var f = document.createElement('iframe');
-    f.allow = 'autoplay; gamepad';
+    var parts=[];
+    for(var i=1;i<=12;i++){ parts.push(await getPart(i)); }
+    var b64=parts.join('').replace(/\s+/g,'');
+    var bin=atob(b64), u8=new Uint8Array(bin.length);
+    for(var j=0;j<bin.length;j++) u8[j]=bin.charCodeAt(j);
+    var text=await new Response(new Blob([u8]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
+    var f=document.createElement('iframe');
+    f.allow='autoplay; gamepad';
     f.setAttribute('allowfullscreen','');
-    f.srcdoc = text;
-    document.body.innerHTML = '';
+    f.srcdoc=text;
+    document.body.innerHTML='';
     document.body.appendChild(f);
   }catch(e){
-    var el = document.getElementById('loading');
-    if(el) el.textContent = '加载失败：' + e.message;
+    var el=document.getElementById('loading');
+    if(el) el.textContent='加载失败：'+e.message+'，请刷新重试';
   }
 })();
 </script>
