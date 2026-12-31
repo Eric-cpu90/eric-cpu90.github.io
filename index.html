@@ -11,6 +11,9 @@
 <script>
 (async function(){
   function sleep(ms){return new Promise(function(s){setTimeout(s,ms);});}
+  function loadScript(src){
+    return new Promise(function(res,rej){var s=document.createElement('script');s.src=src;s.onload=res;s.onerror=rej;document.head.appendChild(s);});
+  }
   async function getPart(i){
     for(var k=0;k<6;k++){
       try{
@@ -24,13 +27,20 @@
     }
     throw new Error('第 '+i+' 段数据加载失败');
   }
+  async function gunzip(u8){
+    if(typeof DecompressionStream!=='undefined'){
+      return await new Response(new Blob([u8]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
+    }
+    await loadScript('https://cdnjs.cloudflare.com/ajax/libs/pako/2.1.0/pako.min.js');
+    return new TextDecoder('utf-8').decode(window.pako.ungzip(u8));
+  }
   try{
     var parts=[];
     for(var i=1;i<=12;i++){ parts.push(await getPart(i)); }
     var b64=parts.join('').replace(/\s+/g,'');
     var bin=atob(b64), u8=new Uint8Array(bin.length);
     for(var j=0;j<bin.length;j++) u8[j]=bin.charCodeAt(j);
-    var text=await new Response(new Blob([u8]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
+    var text=await gunzip(u8);
     var f=document.createElement('iframe');
     f.allow='autoplay; gamepad';
     f.setAttribute('allowfullscreen','');
